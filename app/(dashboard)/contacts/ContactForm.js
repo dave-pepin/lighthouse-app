@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { birthdayInputValue } from "@/lib/contacts";
+import { birthdayInputValue, formatPhone } from "@/lib/contacts";
 import { runAction } from "@/lib/runAction";
 import { saveContact } from "./actions";
 import { cardStyle, inputStyle, labelStyle, primaryButtonStyle, secondaryButtonStyle, errorStyle, mutedStyle } from "./ui";
@@ -50,6 +50,9 @@ function initialValues(contact) {
   const v = {};
   for (const s of SECTIONS) for (const [key] of s.fields) v[key] = contact?.[key] ?? "";
   v.birthday = birthdayInputValue(contact);
+  // Shown (and so saved) without the +1, like everywhere else.
+  v.phone = formatPhone(v.phone);
+  v.phone_2 = formatPhone(v.phone_2);
   return v;
 }
 

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Search, Plus, Upload, Tags, Copy, Download, Bookmark, X, ChevronLeft, ChevronRight } from "lucide-react";
-import { filtersToParams, hasAnyFilter, EMPTY_FILTERS, fullName, formatDate, toCsv, EXPORT_COLUMNS } from "@/lib/contacts";
+import { filtersToParams, hasAnyFilter, EMPTY_FILTERS, fullName, formatDate, formatPhone, toCsv, EXPORT_COLUMNS } from "@/lib/contacts";
 import { runAction, fireAction } from "@/lib/runAction";
 import { saveGroup, deleteGroup, listMatchingContacts } from "./actions";
 import {
@@ -443,8 +443,10 @@ function ContactRow({ contact: c, first }) {
     >
       <div style={{ minWidth: 0 }}>
         <div style={{ fontSize: 14.5, fontWeight: 600, color: "var(--lh-navy)" }}>{fullName(c) || "Unnamed"}</div>
-        <div style={{ ...mutedStyle, marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-          {[c.phone, c.email].filter(Boolean).join(" · ") || "No phone or email"}
+        <div style={{ ...mutedStyle, marginTop: 2, display: "flex", flexWrap: "wrap", columnGap: 24, rowGap: 2 }}>
+          {c.phone && <span style={{ whiteSpace: "nowrap" }}>{formatPhone(c.phone)}</span>}
+          {c.email && <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: "100%" }}>{c.email}</span>}
+          {!c.phone && !c.email && <span>No phone or email</span>}
         </div>
         {tags.length > 0 && (
           <div style={{ display: "flex", gap: 4, flexWrap: "wrap", marginTop: 6 }}>

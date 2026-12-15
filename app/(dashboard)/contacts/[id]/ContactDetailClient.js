@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronLeft, Pencil, Trash2, X, Plus, Phone, Mail, CalendarCheck, ExternalLink } from "lucide-react";
-import { fullName, formatBirthday, formatDate } from "@/lib/contacts";
+import { fullName, formatBirthday, formatDate, formatPhone } from "@/lib/contacts";
 import { runAction, fireAction } from "@/lib/runAction";
 import { addContactTag, removeContactTag, addContactNote, deleteContactNote, deleteContact, markContactedToday } from "../actions";
 import ContactForm from "../ContactForm";
@@ -141,7 +141,7 @@ export default function ContactDetailClient({ contact: c, tags, notes, journey, 
             <div style={cardStyle}>
               <div className="lh-contact-form-grid">
                 <div>
-                  <Field label="Phone">{[c.phone, c.phone_2].filter(Boolean).join("\n")}</Field>
+                  <Field label="Phone">{[c.phone, c.phone_2].filter(Boolean).map(formatPhone).join("\n")}</Field>
                   <Field label="Email">{[c.email, c.email_2].filter(Boolean).join("\n")}</Field>
                   <Field label="Home">{address}</Field>
                 </div>
