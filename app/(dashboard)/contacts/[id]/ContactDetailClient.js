@@ -118,7 +118,10 @@ export default function ContactDetailClient({ contact: c, tags, notes, journey, 
       {error && <div style={{ ...errorStyle, marginBottom: 12 }}>{error}</div>}
 
       {editing ? (
-        <ContactForm contact={c} onDone={() => setEditing(false)} />
+        <div className="lh-contact-detail-layout">
+          <ContactForm contact={c} onDone={() => setEditing(false)} />
+          <TagChecklist contactId={c.id} allTags={allTags} selectedIds={tags.map((t) => t.id)} />
+        </div>
       ) : (
         <div className="lh-contact-detail-layout">
           <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>

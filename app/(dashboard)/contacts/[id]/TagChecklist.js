@@ -81,6 +81,7 @@ export default function TagChecklist({ contactId, allTags, selectedIds }) {
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 10 }}>
         <div style={labelStyle}>
           Interests and tags <span style={{ ...mutedStyle, fontWeight: 500 }}>({selected.size} checked)</span>
+          <div style={{ ...mutedStyle, fontWeight: 400, marginTop: 2 }}>Check everything that fits. Each box saves as you click it.</div>
         </div>
         {allTags.length > 12 && (
           <input
