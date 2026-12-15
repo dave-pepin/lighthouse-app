@@ -11,6 +11,8 @@ import ContactForm from "../ContactForm";
 import TagChecklist from "./TagChecklist";
 import {
   cardStyle,
+  inputAreaStyle,
+  inputGroupStyle,
   inputStyle,
   labelStyle,
   primaryButtonStyle,
@@ -163,7 +165,7 @@ export default function ContactDetailClient({ contact: c, tags, notes, journey, 
             </button>
           </div>
 
-          <div style={cardStyle}>
+          <div style={inputAreaStyle}>
             <div style={{ ...labelStyle, marginBottom: 8 }}>Notes</div>
             <form onSubmit={handleAddNote} style={{ marginBottom: 14 }}>
               <textarea
@@ -171,7 +173,7 @@ export default function ContactDetailClient({ contact: c, tags, notes, journey, 
                 onChange={(e) => setNoteText(e.target.value)}
                 placeholder="What did you talk about?"
                 rows={3}
-                style={{ ...inputStyle, resize: "vertical" }}
+                style={{ ...inputStyle, resize: "vertical", background: "white" }}
                 aria-label="New note"
               />
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 6 }}>
@@ -183,7 +185,7 @@ export default function ContactDetailClient({ contact: c, tags, notes, journey, 
             </form>
             <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
               {notes.map((n) => (
-                <div key={n.id} style={{ borderTop: "1px solid var(--lh-line)", paddingTop: 10 }}>
+                <div key={n.id} style={{ ...inputGroupStyle, padding: "8px 12px" }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                     <span style={{ ...mutedStyle, fontWeight: 600 }}>{new Date(n.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}</span>
                     <button

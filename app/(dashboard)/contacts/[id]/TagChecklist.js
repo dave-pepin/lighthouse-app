@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
 import { runAction } from "@/lib/runAction";
 import { setContactTag, addContactTag } from "../actions";
-import { cardStyle, inputStyle, labelStyle, secondaryButtonStyle, mutedStyle, errorStyle, tagChipStyle } from "../ui";
+import { inputAreaStyle, inputGroupStyle, inputStyle, labelStyle, secondaryButtonStyle, mutedStyle, errorStyle, tagChipStyle } from "../ui";
 
 const GROUPS = [
   { type: "sport", title: "Sports" },
@@ -85,8 +85,8 @@ export default function TagChecklist({ contactId, allTags, selectedIds }) {
   };
 
   return (
-    <div style={cardStyle}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 10 }}>
+    <div style={inputAreaStyle}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 12 }}>
         <div style={labelStyle}>
           Interests and tags <span style={{ ...mutedStyle, fontWeight: 500 }}>({selected.size} checked)</span>
           <div style={{ ...mutedStyle, fontWeight: 400, marginTop: 2 }}>Check everything that fits. Each box saves as you click it.</div>
@@ -103,8 +103,8 @@ export default function TagChecklist({ contactId, allTags, selectedIds }) {
       </div>
 
       {groups.map((g) => (
-        <fieldset key={g.title} style={{ border: "none", padding: 0, margin: "0 0 12px" }}>
-          <legend style={{ ...mutedStyle, fontSize: 11.5, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.4, marginBottom: 6 }}>
+        <fieldset key={g.title} style={{ ...inputGroupStyle, margin: "0 0 10px", minWidth: 0 }}>
+          <legend style={{ ...mutedStyle, fontSize: 11.5, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.4, padding: "0 6px", color: "var(--lh-navy-soft)" }}>
             {g.title}
           </legend>
           <div className="lh-tag-checklist">
@@ -141,7 +141,7 @@ export default function TagChecklist({ contactId, allTags, selectedIds }) {
       {allTags.length === 0 && <p style={{ ...mutedStyle, margin: "0 0 10px" }}>No tags yet. Add your first one below.</p>}
       {allTags.length > 0 && groups.length === 0 && <p style={{ ...mutedStyle, margin: "0 0 10px" }}>No tags match &ldquo;{filter}&rdquo;.</p>}
 
-      <form onSubmit={handleAdd} style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "flex-end", borderTop: "1px solid var(--lh-line)", paddingTop: 12 }}>
+      <form onSubmit={handleAdd} style={{ ...inputGroupStyle, display: "flex", gap: 6, flexWrap: "wrap", alignItems: "flex-end", marginTop: 4 }}>
         <div style={{ ...labelStyle, flexBasis: "100%", marginBottom: 0 }}>Add a new tag for this client</div>
         <input
           ref={newTagRef}

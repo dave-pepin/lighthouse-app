@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { birthdayInputValue, formatPhone } from "@/lib/contacts";
 import { runAction } from "@/lib/runAction";
 import { saveContact } from "./actions";
-import { cardStyle, inputStyle, labelStyle, primaryButtonStyle, secondaryButtonStyle, errorStyle, mutedStyle } from "./ui";
+import { inputAreaStyle, inputStyle, labelStyle, primaryButtonStyle, secondaryButtonStyle, errorStyle, mutedStyle } from "./ui";
 
 const SECTIONS = [
   {
@@ -92,7 +92,7 @@ export default function ContactForm({ contact = null, onDone, tagSuggestions = [
   return (
     <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
       {SECTIONS.map((section) => (
-        <div key={section.title} style={cardStyle}>
+        <div key={section.title} style={inputAreaStyle}>
           <div style={{ fontSize: 13, fontWeight: 700, color: "var(--lh-navy)", marginBottom: 10 }}>{section.title}</div>
           <div className="lh-contact-form-grid">
             {section.fields.map(([key, label, type = "text", wide]) => (
@@ -113,7 +113,7 @@ export default function ContactForm({ contact = null, onDone, tagSuggestions = [
       ))}
 
       {!contact && (
-        <div style={cardStyle}>
+        <div style={inputAreaStyle}>
           <label style={labelStyle} htmlFor="contact-tags">
             Tags, separated by commas
           </label>

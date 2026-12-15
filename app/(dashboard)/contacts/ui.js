@@ -10,6 +10,23 @@ export const cardStyle = {
   padding: "16px 18px",
 };
 
+// The areas a person fills in (tags, notes, the edit form) sit in rounded
+// boxes with a thin blue line, so they stand apart from read-only details.
+export const inputAreaStyle = {
+  background: "var(--lh-blue-wash)",
+  border: "1px solid var(--lh-blue-line)",
+  borderRadius: 14,
+  padding: "16px 18px",
+};
+
+// A smaller box inside an input area (one tag group, the add-a-tag row).
+export const inputGroupStyle = {
+  background: "white",
+  border: "1px solid var(--lh-blue-line)",
+  borderRadius: 10,
+  padding: "10px 12px",
+};
+
 export const labelStyle = {
   fontSize: 12,
   fontWeight: 600,
@@ -20,7 +37,7 @@ export const labelStyle = {
 
 export const inputStyle = {
   width: "100%",
-  border: "1px solid var(--lh-line)",
+  border: "1px solid var(--lh-blue-line)",
   borderRadius: 8,
   padding: "9px 11px",
   fontSize: 13.5,
