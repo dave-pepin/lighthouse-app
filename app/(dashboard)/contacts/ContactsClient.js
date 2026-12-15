@@ -1,0 +1,469 @@
+"use client";
+
+import { useEffect, useRef, useState, useTransition } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Search, Plus, Upload, Tags, Copy, Download, Bookmark, X, ChevronLeft, ChevronRight } from "lucide-react";
+import { filtersToParams, hasAnyFilter, EMPTY_FILTERS, fullName, formatDate, toCsv, EXPORT_COLUMNS } from "@/lib/contacts";
+import { runAction, fireAction } from "@/lib/runAction";
+import { saveGroup, deleteGroup, listMatchingContacts } from "./actions";
+import {
+  pageStyle,
+  cardStyle,
+  inputStyle,
+  labelStyle,
+  primaryButtonStyle,
+  secondaryButtonStyle,
+  linkButtonStyle,
+  mutedStyle,
+  errorStyle,
+  tagChipStyle,
+} from "./ui";
+
+function hrefFor(filters, page = 1) {
+  const p = filtersToParams(filters);
+  if (page > 1) p.set("page", String(page));
+  const s = p.toString();
+  return s ? `/contacts?${s}` : "/contacts";
+}
+
+function sameFilters(a, b) {
+  return filtersToParams(a).toString() === filtersToParams(b).toString();
+}
+
+export default function ContactsClient({ filters, rows, total, loadError, currentPage, pageSize, tags, groups }) {
+  const router = useRouter();
+  const [isPending, startTransition] = useTransition();
+  const [q, setQ] = useState(filters.q);
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
+  const [groupName, setGroupName] = useState("");
+  const [savingGroup, setSavingGroup] = useState(false);
+  const [showGroupForm, setShowGroupForm] = useState(false);
+  const [busy, setBusy] = useState("");
+  const debounceRef = useRef(null);
+
+  // Keep the box in step when the URL changes from elsewhere (a group link, Clear).
+  useEffect(() => setQ(filters.q), [filters.q]);
+
+  const apply = (patch) => {
+    const next = { ...filters, ...patch };
+    startTransition(() => router.replace(hrefFor(next), { scroll: false }));
+  };
+
+  const onSearchChange = (value) => {
+    setQ(value);
+    clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(() => apply({ q: value }), 300);
+  };
+
+  const tagById = Object.fromEntries(tags.map((t) => [t.id, t]));
+  const selectedTags = filters.tags.map((id) => tagById[id]).filter(Boolean);
+  const availableTags = tags.filter((t) => !filters.tags.includes(t.id));
+
+  const flash = (message) => {
+    setNotice(message);
+    setTimeout(() => setNotice(""), 3000);
+  };
+
+  const handleCopyEmails = async () => {
+    setError("");
+    setBusy("emails");
+    try {
+      const all = await runAction(listMatchingContacts(filters));
+      const emails = [...new Set(all.map((c) => c.email || c.email_2).filter(Boolean))];
+      if (emails.length === 0) {
+        setError("None of these contacts has an email address.");
+      } else {
+        await navigator.clipboard.writeText(emails.join("; "));
+        flash(`Copied ${emails.length} email address${emails.length === 1 ? "" : "es"}. Paste them into Bcc in Outlook.`);
+      }
+    } catch (err) {
+      setError(err.message || "Couldn't copy those emails.");
+    }
+    setBusy("");
+  };
+
+  const handleExport = async () => {
+    setError("");
+    setBusy("export");
+    try {
+      const all = await runAction(listMatchingContacts(filters));
+      const csv = toCsv(all, EXPORT_COLUMNS);
+      const blob = new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `contacts-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setError(err.message || "Couldn't export those contacts.");
+    }
+    setBusy("");
+  };
+
+  const handleSaveGroup = async (e) => {
+    e.preventDefault();
+    setError("");
+    setSavingGroup(true);
+    try {
+      await runAction(saveGroup(groupName, filters));
+      setGroupName("");
+      setShowGroupForm(false);
+      flash("Group saved.");
+    } catch (err) {
+      setError(err.message);
+    }
+    setSavingGroup(false);
+  };
+
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const anyFilter = hasAnyFilter(filters);
+
+  return (
+    <div style={pageStyle}>
+      <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 16, flexWrap: "wrap", marginBottom: 22 }}>
+        <div>
+          <h1 className="lh-display" style={{ fontSize: 28, fontWeight: 600, margin: 0 }}>
+            Contacts
+          </h1>
+          <p style={{ fontSize: 14, color: "var(--lh-slate)", marginTop: 4, marginBottom: 0 }}>
+            Your past clients and sphere, searchable by what they care about.
+          </p>
+        </div>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <Link href="/contacts/tags" style={secondaryButtonStyle}>
+            <Tags size={15} /> Manage tags
+          </Link>
+          <Link href="/contacts/import" style={secondaryButtonStyle}>
+            <Upload size={15} /> Import
+          </Link>
+          <Link href="/contacts/new" style={primaryButtonStyle}>
+            <Plus size={15} /> Add contact
+          </Link>
+        </div>
+      </div>
+
+      <div className="lh-contacts-layout">
+        <aside style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+          <div style={cardStyle}>
+            <div style={{ ...labelStyle, marginBottom: 8 }}>Saved groups</div>
+            <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+              <GroupLink label="All contacts" href="/contacts" active={!anyFilter} />
+              {groups.map((g) => (
+                <div key={g.id} style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                  <GroupLink label={g.name} href={hrefFor(g.filters)} active={anyFilter && sameFilters(g.filters, filters)} />
+                  <button
+                    type="button"
+                    aria-label={`Delete group ${g.name}`}
+                    title="Delete group"
+                    onClick={() => {
+                      if (confirm(`Delete the group "${g.name}"? The contacts in it aren't affected.`)) {
+                        fireAction(deleteGroup(g.id));
+                      }
+                    }}
+                    style={{ background: "none", border: "none", cursor: "pointer", color: "var(--lh-slate-light)", padding: 4 }}
+                  >
+                    <X size={13} />
+                  </button>
+                </div>
+              ))}
+              {groups.length === 0 && (
+                <p style={{ ...mutedStyle, margin: "4px 0 0" }}>
+                  Set some filters, then &ldquo;Save as group&rdquo; to keep a list like &ldquo;NFL fans&rdquo;.
+                </p>
+              )}
+            </div>
+          </div>
+        </aside>
+
+        <section style={{ minWidth: 0 }}>
+          <div style={{ ...cardStyle, marginBottom: 14 }}>
+            <div style={{ position: "relative", marginBottom: 12 }}>
+              <Search size={16} color="var(--lh-slate)" style={{ position: "absolute", left: 11, top: 11 }} />
+              <input
+                type="search"
+                value={q}
+                onChange={(e) => onSearchChange(e.target.value)}
+                placeholder="Search names, phones, emails, addresses, spouses, kids, tags and notes"
+                aria-label="Search contacts"
+                style={{ ...inputStyle, paddingLeft: 34, fontSize: 14.5 }}
+              />
+            </div>
+
+            <div className="lh-contacts-filters">
+              <div>
+                <label style={labelStyle} htmlFor="tag-filter">Tags</label>
+                <select
+                  id="tag-filter"
+                  value=""
+                  onChange={(e) => e.target.value && apply({ tags: [...filters.tags, e.target.value] })}
+                  style={inputStyle}
+                >
+                  <option value="">Add a tag…</option>
+                  {availableTags.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name} ({t.count})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label style={labelStyle} htmlFor="contacted-filter">Not contacted in</label>
+                <select
+                  id="contacted-filter"
+                  value={filters.notContactedMonths || ""}
+                  onChange={(e) => apply({ notContactedMonths: e.target.value ? Number(e.target.value) : null })}
+                  style={inputStyle}
+                >
+                  <option value="">Any time</option>
+                  <option value="3">3 months</option>
+                  <option value="6">6 months</option>
+                  <option value="12">12 months</option>
+                </select>
+              </div>
+              <div>
+                <label style={labelStyle} htmlFor="closed-from">Closed between</label>
+                <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                  <input id="closed-from" type="date" value={filters.closedFrom} onChange={(e) => apply({ closedFrom: e.target.value })} style={inputStyle} aria-label="Closed on or after" />
+                  <input type="date" value={filters.closedTo} onChange={(e) => apply({ closedTo: e.target.value })} style={inputStyle} aria-label="Closed on or before" />
+                </div>
+              </div>
+              <div>
+                <label style={labelStyle} htmlFor="place-filter">City or ZIP</label>
+                <PlaceInput value={filters.place} onCommit={(place) => apply({ place })} />
+              </div>
+            </div>
+
+            <div style={{ display: "flex", gap: 16, flexWrap: "wrap", alignItems: "center", marginTop: 12 }}>
+              <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, color: "var(--lh-navy)" }}>
+                <input type="checkbox" checked={filters.birthdayThisMonth} onChange={(e) => apply({ birthdayThisMonth: e.target.checked })} />
+                Birthday this month
+              </label>
+              <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, color: "var(--lh-navy)" }}>
+                <input type="checkbox" checked={filters.anniversaryThisMonth} onChange={(e) => apply({ anniversaryThisMonth: e.target.checked })} />
+                Home anniversary this month
+              </label>
+              {anyFilter && (
+                <button type="button" style={linkButtonStyle} onClick={() => { setQ(""); apply(EMPTY_FILTERS); }}>
+                  Clear filters
+                </button>
+              )}
+            </div>
+
+            {selectedTags.length > 0 && (
+              <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center", marginTop: 12 }}>
+                {selectedTags.map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => apply({ tags: filters.tags.filter((id) => id !== t.id) })}
+                    style={{ ...tagChipStyle(t.type, true), cursor: "pointer" }}
+                    aria-label={`Remove tag filter ${t.name}`}
+                  >
+                    {t.name} <X size={11} />
+                  </button>
+                ))}
+                {selectedTags.length > 1 && (
+                  <span style={{ display: "inline-flex", border: "1px solid var(--lh-line)", borderRadius: 999, overflow: "hidden", marginLeft: 4 }}>
+                    {["any", "all"].map((mode) => (
+                      <button
+                        key={mode}
+                        type="button"
+                        onClick={() => apply({ tagMode: mode })}
+                        style={{
+                          border: "none",
+                          padding: "3px 10px",
+                          fontSize: 12,
+                          fontWeight: 600,
+                          cursor: "pointer",
+                          background: filters.tagMode === mode ? "var(--lh-navy)" : "white",
+                          color: filters.tagMode === mode ? "white" : "var(--lh-navy)",
+                        }}
+                      >
+                        {mode === "any" ? "Any of these" : "All of these"}
+                      </button>
+                    ))}
+                  </span>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap", marginBottom: 10 }}>
+            <div style={{ fontSize: 13.5, color: "var(--lh-navy)", fontWeight: 600 }}>
+              {isPending ? "Searching…" : `${total.toLocaleString()} contact${total === 1 ? "" : "s"}`}
+            </div>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              {anyFilter && (
+                <button type="button" style={secondaryButtonStyle} onClick={() => setShowGroupForm((v) => !v)}>
+                  <Bookmark size={14} /> Save as group
+                </button>
+              )}
+              <button type="button" style={secondaryButtonStyle} onClick={handleCopyEmails} disabled={!total || busy === "emails"}>
+                <Copy size={14} /> {busy === "emails" ? "Copying…" : "Copy emails"}
+              </button>
+              <button type="button" style={secondaryButtonStyle} onClick={handleExport} disabled={!total || busy === "export"}>
+                <Download size={14} /> {busy === "export" ? "Exporting…" : "Export CSV"}
+              </button>
+            </div>
+          </div>
+
+          {showGroupForm && (
+            <form onSubmit={handleSaveGroup} style={{ ...cardStyle, display: "flex", gap: 8, alignItems: "center", marginBottom: 10, flexWrap: "wrap" }}>
+              <input
+                autoFocus
+                value={groupName}
+                onChange={(e) => setGroupName(e.target.value)}
+                placeholder='Group name, e.g. "NFL fans"'
+                style={{ ...inputStyle, flex: "1 1 220px", width: "auto" }}
+                aria-label="Group name"
+              />
+              <button type="submit" style={primaryButtonStyle} disabled={savingGroup}>
+                {savingGroup ? "Saving…" : "Save group"}
+              </button>
+              <span style={mutedStyle}>The group updates itself as contacts change.</span>
+            </form>
+          )}
+
+          {notice && <div style={{ ...cardStyle, background: "var(--lh-teal-soft)", borderColor: "#BFE0DC", fontSize: 13, marginBottom: 10 }}>{notice}</div>}
+          {(error || loadError) && <div style={{ ...errorStyle, marginBottom: 10 }}>{error || loadError}</div>}
+
+          <div style={{ ...cardStyle, padding: 0, overflow: "hidden" }}>
+            {rows.map((c, i) => (
+              <ContactRow key={c.id} contact={c} first={i === 0} />
+            ))}
+            {rows.length === 0 && !loadError && (
+              <div style={{ padding: "28px 18px", textAlign: "center", ...mutedStyle, fontSize: 14 }}>
+                {anyFilter ? (
+                  "No contacts match these filters."
+                ) : (
+                  <>
+                    No contacts yet. <Link href="/contacts/import" style={{ color: "var(--lh-teal)", fontWeight: 600 }}>Import your list</Link> or{" "}
+                    <Link href="/contacts/new" style={{ color: "var(--lh-teal)", fontWeight: 600 }}>add one</Link>.
+                  </>
+                )}
+              </div>
+            )}
+          </div>
+
+          {totalPages > 1 && (
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 14, marginTop: 20 }}>
+              <PageLink href={hrefFor(filters, currentPage - 1)} enabled={currentPage > 1}>
+                <ChevronLeft size={15} /> Previous
+              </PageLink>
+              <span style={mutedStyle}>
+                Page {currentPage} of {totalPages}
+              </span>
+              <PageLink href={hrefFor(filters, currentPage + 1)} enabled={currentPage < totalPages}>
+                Next <ChevronRight size={15} />
+              </PageLink>
+            </div>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}
+
+function GroupLink({ label, href, active }) {
+  return (
+    <Link
+      href={href}
+      style={{
+        flex: 1,
+        display: "block",
+        padding: "6px 8px",
+        borderRadius: 7,
+        fontSize: 13.5,
+        fontWeight: active ? 700 : 500,
+        color: "var(--lh-navy)",
+        background: active ? "var(--lh-teal-soft)" : "transparent",
+        textDecoration: "none",
+        overflow: "hidden",
+        textOverflow: "ellipsis",
+        whiteSpace: "nowrap",
+      }}
+    >
+      {label}
+    </Link>
+  );
+}
+
+function PlaceInput({ value, onCommit }) {
+  const [draft, setDraft] = useState(value);
+  useEffect(() => setDraft(value), [value]);
+  return (
+    <input
+      id="place-filter"
+      value={draft}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={() => draft !== value && onCommit(draft)}
+      onKeyDown={(e) => e.key === "Enter" && onCommit(draft)}
+      placeholder="Sioux City or 51106"
+      style={inputStyle}
+    />
+  );
+}
+
+function PageLink({ href, enabled, children }) {
+  return (
+    <Link
+      href={enabled ? href : "#"}
+      aria-disabled={!enabled}
+      style={{
+        display: "flex",
+        alignItems: "center",
+        gap: 4,
+        padding: "7px 12px",
+        borderRadius: 8,
+        border: "1px solid var(--lh-line)",
+        fontSize: 13,
+        fontWeight: 600,
+        color: enabled ? "var(--lh-navy-soft)" : "var(--lh-slate-light)",
+        textDecoration: "none",
+        pointerEvents: enabled ? "auto" : "none",
+        opacity: enabled ? 1 : 0.5,
+      }}
+    >
+      {children}
+    </Link>
+  );
+}
+
+function ContactRow({ contact: c, first }) {
+  const place = [c.city, c.state].filter(Boolean).join(", ");
+  const tags = c.tags || [];
+  return (
+    <Link
+      href={`/contacts/${c.id}`}
+      className="lh-contact-row"
+      style={{ borderTop: first ? "none" : "1px solid var(--lh-line)" }}
+    >
+      <div style={{ minWidth: 0 }}>
+        <div style={{ fontSize: 14.5, fontWeight: 600, color: "var(--lh-navy)" }}>{fullName(c) || "Unnamed"}</div>
+        <div style={{ ...mutedStyle, marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+          {[c.phone, c.email].filter(Boolean).join(" · ") || "No phone or email"}
+        </div>
+        {tags.length > 0 && (
+          <div style={{ display: "flex", gap: 4, flexWrap: "wrap", marginTop: 6 }}>
+            {tags.slice(0, 6).map((t) => (
+              <span key={t.id} style={tagChipStyle(t.type)}>
+                {t.name}
+              </span>
+            ))}
+            {tags.length > 6 && <span style={mutedStyle}>+{tags.length - 6}</span>}
+          </div>
+        )}
+      </div>
+      <div style={{ textAlign: "right", flexShrink: 0 }}>
+        {place && <div style={{ fontSize: 13, color: "var(--lh-navy-soft)" }}>{place}</div>}
+        <div style={{ ...mutedStyle, marginTop: 2 }}>
+          {c.last_contacted_at ? `Last contacted ${formatDate(c.last_contacted_at)}` : "Not contacted yet"}
+        </div>
+        {c.closing_date && <div style={{ ...mutedStyle, marginTop: 2 }}>Closed {formatDate(c.closing_date)}</div>}
+      </div>
+    </Link>
+  );
+}

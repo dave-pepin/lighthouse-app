@@ -483,6 +483,31 @@ export const updateOverdueDigestPreference = withActionErrors(async function upd
   revalidatePath("/settings");
 });
 
+// On/off for the Friday home-anniversary email (app/api/cron/send-anniversary-digest).
+// Through the admin client for the same reason as updateOverdueDigestPreference above.
+export const updateAnniversaryDigestEnabled = withActionErrors(async function updateAnniversaryDigestEnabled(enabled) {
+  const supabase = await createClient();
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    throw new Error("Not signed in.");
+  }
+
+  const admin = createAdminClient();
+  const { error } = await admin
+    .from("users")
+    .update({ anniversary_digest_enabled: enabled === true })
+    .eq("id", user.id);
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  revalidatePath("/settings");
+});
+
 const MARKET_IMPACT_FREQUENCIES = ["quarterly", "semiannual", "annual"];
 
 // How often this agent wants a Market Impact Report digest — one email
