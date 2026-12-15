@@ -151,6 +151,20 @@ export const removeContactTag = withActionErrors(async function removeContactTag
   revalidatePath("/contacts");
 });
 
+// Manage tags: create one or more tags ("Chiefs, Vikings, Packers") without
+// putting them on anyone yet. Names that already exist are left as they are.
+export const createTags = withActionErrors(async function createTags(rawNames, type = null) {
+  const { supabase, userId } = await requireAgent();
+  const names = [...new Set(String(rawNames || "").split(",").map((n) => n.trim()).filter(Boolean))];
+  if (names.length === 0) throw new Error("Type a tag name first.");
+  if (names.length > 50) throw new Error("Add at most 50 tags at a time.");
+  for (const name of names) {
+    await getOrCreateTag(supabase, userId, name, type);
+  }
+  revalidatePath("/contacts", "layout");
+  return { count: names.length };
+});
+
 // Renaming a tag onto a name that already exists merges the two.
 export const renameTag = withActionErrors(async function renameTag(tagId, rawName) {
   const { supabase } = await requireAgent();

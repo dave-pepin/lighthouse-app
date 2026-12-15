@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
 import { runAction } from "@/lib/runAction";
@@ -25,6 +25,8 @@ export default function TagChecklist({ contactId, allTags, selectedIds }) {
   const [newTag, setNewTag] = useState("");
   const [newType, setNewType] = useState("");
   const [error, setError] = useState("");
+  const [adding, setAdding] = useState(false);
+  const newTagRef = useRef(null);
 
   const groups = useMemo(() => {
     const f = filter.trim().toLowerCase();
@@ -64,8 +66,13 @@ export default function TagChecklist({ contactId, allTags, selectedIds }) {
 
   const handleAdd = async (e) => {
     e.preventDefault();
-    if (!newTag.trim()) return;
+    if (!newTag.trim()) {
+      setError("Type the new tag's name first, then click Add tag.");
+      newTagRef.current?.focus();
+      return;
+    }
     setError("");
+    setAdding(true);
     try {
       const { tagId } = await runAction(addContactTag(contactId, newTag, newType || null));
       setSelected((s) => new Set(s).add(tagId));
@@ -74,6 +81,7 @@ export default function TagChecklist({ contactId, allTags, selectedIds }) {
     } catch (err) {
       setError(err.message);
     }
+    setAdding(false);
   };
 
   return (
@@ -133,8 +141,10 @@ export default function TagChecklist({ contactId, allTags, selectedIds }) {
       {allTags.length === 0 && <p style={{ ...mutedStyle, margin: "0 0 10px" }}>No tags yet. Add your first one below.</p>}
       {allTags.length > 0 && groups.length === 0 && <p style={{ ...mutedStyle, margin: "0 0 10px" }}>No tags match &ldquo;{filter}&rdquo;.</p>}
 
-      <form onSubmit={handleAdd} style={{ display: "flex", gap: 6, flexWrap: "wrap", borderTop: "1px solid var(--lh-line)", paddingTop: 12 }}>
+      <form onSubmit={handleAdd} style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "flex-end", borderTop: "1px solid var(--lh-line)", paddingTop: 12 }}>
+        <div style={{ ...labelStyle, flexBasis: "100%", marginBottom: 0 }}>Add a new tag for this client</div>
         <input
+          ref={newTagRef}
           value={newTag}
           onChange={(e) => setNewTag(e.target.value)}
           placeholder="New tag, e.g. Chiefs"
@@ -147,8 +157,8 @@ export default function TagChecklist({ contactId, allTags, selectedIds }) {
           <option value="team">Team</option>
           <option value="activity">Activity</option>
         </select>
-        <button type="submit" style={secondaryButtonStyle}>
-          <Plus size={14} /> Add and check
+        <button type="submit" style={secondaryButtonStyle} disabled={adding}>
+          <Plus size={14} /> {adding ? "Adding…" : "Add tag"}
         </button>
       </form>
       {error && <div style={errorStyle}>{error}</div>}
