@@ -1,4 +1,7 @@
 -- Run this in the Supabase SQL Editor.
+-- Functions below assign values with ":= (select ...)" on purpose. The
+-- SQL Editor mistakes the usual form for creating a new table and splices
+-- a row-level-security line into the function body, which breaks it.
 -- Contacts: a searchable list of past clients and sphere, replacing Cloze.
 -- Unlike Journeys (agency-scoped), contacts are private to the agent who
 -- owns them: every row carries agent_id and every policy is
@@ -159,7 +162,7 @@ declare
   v_name text := btrim(p_name);
 begin
   if v_name is null or v_name = '' then return null; end if;
-  select id into v_id from contact_tags where agent_id = p_agent and lower(name) = lower(v_name);
+  v_id := (select t.id from contact_tags t where t.agent_id = p_agent and lower(t.name) = lower(v_name) limit 1);
   if v_id is null then
     insert into contact_tags (agent_id, name, type) values (p_agent, v_name, nullif(p_type, '')) returning id into v_id;
   elsif p_type is not null and p_type <> '' then
@@ -196,14 +199,14 @@ declare
   v_home boolean;
   v_tag_id uuid;
 begin
-  select * into j from journeys where id = p_journey_id;
+  j := (select jr from journeys jr where jr.id = p_journey_id);
   if j.id is null or j.agent_id is null or coalesce(btrim(j.client_name), '') = '' then return null; end if;
 
   v_closed := j.closed_at is not null and not coalesce(j.cancelled, false);
   if not v_closed and not coalesce(j.cancelled, false) then return null; end if;
   v_home := v_closed and j.role = 'Buying';
 
-  select id into v_id from contacts where journey_id = j.id;
+  v_id := (select c.id from contacts c where c.journey_id = j.id);
   if v_id is null then
     v_id := find_duplicate_contact(j.agent_id, array[j.client_email, j.client_email_2], array[j.client_phone, j.client_phone_2]);
   end if;
@@ -434,7 +437,7 @@ begin
          and not exists (select 1 from contact_notes where contact_id = v_id and body = btrim(r->>'notes')) then
         -- an imported note isn't a new conversation: put back the real
         -- last-contacted date that the note trigger would move to today
-        select last_contacted_at into v_prev_contacted from contacts where id = v_id;
+        v_prev_contacted := (select c.last_contacted_at from contacts c where c.id = v_id);
         insert into contact_notes (contact_id, agent_id, body) values (v_id, v_agent, btrim(r->>'notes'));
         update contacts set last_contacted_at = v_prev_contacted where id = v_id;
       end if;
