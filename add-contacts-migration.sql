@@ -453,3 +453,16 @@ end $$;
 
 -- Every Journey that has already closed or been cancelled, oldest first.
 select upsert_contact_from_journey(id) from journeys where closed_at is not null or cancelled order by coalesce(closed_at, created_at::date);
+
+-- ---------------------------------------------------------------- hardening
+
+-- From Supabase's security advisor: the trigger function isn't meant to be
+-- callable over the API, and every function gets a fixed search_path.
+revoke all on function journeys_add_contact() from public, anon, authenticated;
+alter function phone_key(text) set search_path = public;
+alter function find_duplicate_contact(uuid, text[], text[]) set search_path = public;
+alter function contacts_touch_updated_at() set search_path = public;
+alter function contact_notes_bump_last_contacted() set search_path = public;
+alter function contact_tag_id(uuid, text, text) set search_path = public;
+alter function search_contacts(text, uuid[], text, int, int, int, date, date, text, int, int) set search_path = public;
+alter function import_contacts(jsonb) set search_path = public;
