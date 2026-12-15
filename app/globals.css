@@ -795,3 +795,8 @@ body {
     text-align: left !important;
   }
 }
+.lh-tag-checklist {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}

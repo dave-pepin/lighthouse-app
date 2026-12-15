@@ -3,11 +3,12 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, Pencil, Trash2, X, Plus, Phone, Mail, CalendarCheck, ExternalLink } from "lucide-react";
+import { ChevronLeft, Pencil, Trash2, X, Phone, Mail, CalendarCheck, ExternalLink } from "lucide-react";
 import { fullName, formatBirthday, formatDate, formatPhone } from "@/lib/contacts";
 import { runAction, fireAction } from "@/lib/runAction";
-import { addContactTag, removeContactTag, addContactNote, deleteContactNote, deleteContact, markContactedToday } from "../actions";
+import { addContactNote, deleteContactNote, deleteContact, markContactedToday } from "../actions";
 import ContactForm from "../ContactForm";
+import TagChecklist from "./TagChecklist";
 import {
   cardStyle,
   inputStyle,
@@ -17,8 +18,6 @@ import {
   linkButtonStyle,
   mutedStyle,
   errorStyle,
-  tagChipStyle,
-  TAG_TYPE_LABELS,
 } from "../ui";
 
 function Field({ label, children }) {
@@ -40,26 +39,12 @@ function yearsSince(dateString) {
   return years;
 }
 
-export default function ContactDetailClient({ contact: c, tags, notes, journey, tagSuggestions }) {
+export default function ContactDetailClient({ contact: c, tags, notes, journey, allTags }) {
   const router = useRouter();
   const [editing, setEditing] = useState(false);
-  const [tagText, setTagText] = useState("");
   const [noteText, setNoteText] = useState("");
   const [error, setError] = useState("");
   const [isPending, startTransition] = useTransition();
-
-  const handleAddTag = async (e) => {
-    e.preventDefault();
-    if (!tagText.trim()) return;
-    setError("");
-    try {
-      await runAction(addContactTag(c.id, tagText));
-      setTagText("");
-      router.refresh();
-    } catch (err) {
-      setError(err.message);
-    }
-  };
 
   const handleAddNote = async (e) => {
     e.preventDefault();
@@ -85,7 +70,6 @@ export default function ContactDetailClient({ contact: c, tags, notes, journey, 
 
   const address = [c.street, [c.city, c.state].filter(Boolean).join(", "), c.zip].filter(Boolean).join("\n");
   const inHome = yearsSince(c.anniversary_date);
-  const existing = new Set(tags.map((t) => t.name.toLowerCase()));
 
   return (
     <div style={{ maxWidth: 1040, margin: "0 auto", padding: "36px 32px 60px" }}>
@@ -169,43 +153,7 @@ export default function ContactDetailClient({ contact: c, tags, notes, journey, 
               )}
             </div>
 
-            <div style={cardStyle}>
-              <div style={{ ...labelStyle, marginBottom: 8 }}>Interests and tags</div>
-              <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 10 }}>
-                {tags.map((t) => (
-                  <span key={t.id} style={tagChipStyle(t.type)} title={TAG_TYPE_LABELS[t.type] || "Tag"}>
-                    {t.name}
-                    <button
-                      type="button"
-                      aria-label={`Remove tag ${t.name}`}
-                      onClick={() => fireAction(removeContactTag(c.id, t.id)).then(() => router.refresh())}
-                      style={{ background: "none", border: "none", padding: 0, cursor: "pointer", color: "inherit", display: "flex" }}
-                    >
-                      <X size={11} />
-                    </button>
-                  </span>
-                ))}
-                {tags.length === 0 && <span style={mutedStyle}>No tags yet.</span>}
-              </div>
-              <form onSubmit={handleAddTag} style={{ display: "flex", gap: 6 }}>
-                <input
-                  value={tagText}
-                  onChange={(e) => setTagText(e.target.value)}
-                  placeholder="Add a tag, e.g. Chiefs fan"
-                  list="tag-suggestions"
-                  style={inputStyle}
-                  aria-label="New tag"
-                />
-                <datalist id="tag-suggestions">
-                  {tagSuggestions.filter((n) => !existing.has(n.toLowerCase())).map((n) => (
-                    <option key={n} value={n} />
-                  ))}
-                </datalist>
-                <button type="submit" style={secondaryButtonStyle}>
-                  <Plus size={14} /> Add
-                </button>
-              </form>
-            </div>
+            <TagChecklist contactId={c.id} allTags={allTags} selectedIds={tags.map((t) => t.id)} />
 
             <button type="button" onClick={handleDelete} style={{ ...linkButtonStyle, color: "#B42318", alignSelf: "flex-start", display: "flex", alignItems: "center", gap: 5 }}>
               <Trash2 size={13} /> Delete contact

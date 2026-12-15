@@ -102,7 +102,12 @@ async function getOrCreateTag(supabase, userId, rawName, type = null) {
   if (!name) throw new Error("Enter a tag.");
   const { data: existing } = await supabase.from("contact_tags").select("id, name").ilike("name", name.replace(/[%_\\]/g, "\\$&"));
   const match = (existing || []).find((t) => t.name.toLowerCase() === name.toLowerCase());
-  if (match) return match.id;
+  if (match) {
+    if (TAG_TYPES.includes(type)) {
+      await supabase.from("contact_tags").update({ type }).eq("id", match.id).is("type", null);
+    }
+    return match.id;
+  }
   const { data, error } = await supabase
     .from("contact_tags")
     .insert({ agent_id: userId, name, type: TAG_TYPES.includes(type) ? type : null })
@@ -112,16 +117,28 @@ async function getOrCreateTag(supabase, userId, rawName, type = null) {
   return data.id;
 }
 
-async function linkTag(supabase, userId, contactId, name) {
-  const tagId = await getOrCreateTag(supabase, userId, name);
+async function linkTag(supabase, userId, contactId, name, type = null) {
+  const tagId = await getOrCreateTag(supabase, userId, name, type);
   const { error } = await supabase.from("contact_tag_links").upsert({ contact_id: contactId, tag_id: tagId }, { ignoreDuplicates: true });
   if (error) throw new Error("Couldn't add that tag.");
   return tagId;
 }
 
-export const addContactTag = withActionErrors(async function addContactTag(contactId, name) {
+export const addContactTag = withActionErrors(async function addContactTag(contactId, name, type = null) {
   const { supabase, userId } = await requireAgent();
-  await linkTag(supabase, userId, contactId, name);
+  const tagId = await linkTag(supabase, userId, contactId, name, type);
+  revalidatePath(`/contacts/${contactId}`);
+  revalidatePath("/contacts");
+  return { tagId };
+});
+
+// One checkbox on the contact page's tag checklist.
+export const setContactTag = withActionErrors(async function setContactTag(contactId, tagId, on) {
+  const { supabase } = await requireAgent();
+  const { error } = on
+    ? await supabase.from("contact_tag_links").upsert({ contact_id: contactId, tag_id: tagId }, { ignoreDuplicates: true })
+    : await supabase.from("contact_tag_links").delete().eq("contact_id", contactId).eq("tag_id", tagId);
+  if (error) throw new Error(on ? "Couldn't add that tag." : "Couldn't remove that tag.");
   revalidatePath(`/contacts/${contactId}`);
   revalidatePath("/contacts");
 });
