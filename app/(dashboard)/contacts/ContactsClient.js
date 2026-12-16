@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Search, Plus, Upload, Tags, Copy, Download, Bookmark, X, ChevronLeft, ChevronRight, Trash2 } from "lucide-react";
-import { filtersToParams, hasAnyFilter, EMPTY_FILTERS, fullName, formatDate, formatPhone, toCsv, EXPORT_COLUMNS } from "@/lib/contacts";
+import { Search, Plus, Upload, Tags, Copy, Download, Bookmark, X, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Trash2 } from "lucide-react";
+import { filtersToParams, hasAnyFilter, EMPTY_FILTERS, fullName, formatDate, formatPhone, pageWindow, toCsv, EXPORT_COLUMNS } from "@/lib/contacts";
 import { runAction, fireAction } from "@/lib/runAction";
 import { saveGroup, deleteGroup, listMatchingContacts, deleteContacts } from "./actions";
 import {
@@ -360,6 +360,12 @@ export default function ContactsClient({ filters, rows, total, loadError, curren
             </div>
           </div>
 
+          {totalPages > 1 && (
+            <div style={{ marginBottom: 10 }}>
+              <Pager filters={filters} currentPage={currentPage} totalPages={totalPages} compact />
+            </div>
+          )}
+
           {showGroupForm && (
             <form onSubmit={handleSaveGroup} style={{ ...cardStyle, display: "flex", gap: 8, alignItems: "center", marginBottom: 10, flexWrap: "wrap" }}>
               <input
@@ -446,19 +452,7 @@ export default function ContactsClient({ filters, rows, total, loadError, curren
             )}
           </div>
 
-          {totalPages > 1 && (
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 14, marginTop: 20 }}>
-              <PageLink href={hrefFor(filters, currentPage - 1)} enabled={currentPage > 1}>
-                <ChevronLeft size={15} /> Previous
-              </PageLink>
-              <span style={mutedStyle}>
-                Page {currentPage} of {totalPages}
-              </span>
-              <PageLink href={hrefFor(filters, currentPage + 1)} enabled={currentPage < totalPages}>
-                Next <ChevronRight size={15} />
-              </PageLink>
-            </div>
-          )}
+          {totalPages > 1 && <Pager filters={filters} currentPage={currentPage} totalPages={totalPages} />}
         </section>
       </div>
     </div>
@@ -505,21 +499,102 @@ function PlaceInput({ value, onCommit }) {
   );
 }
 
-function PageLink({ href, enabled, children }) {
+// First / Previous / numbered pages / Next / Last, plus a "Go to page" box
+// for jumping straight to any page.
+function Pager({ filters, currentPage, totalPages, compact = false }) {
+  const router = useRouter();
+  const [goTo, setGoTo] = useState("");
+  const jump = (e) => {
+    e.preventDefault();
+    const n = Math.min(totalPages, Math.max(1, parseInt(goTo, 10) || 0));
+    if (!n) return;
+    setGoTo("");
+    router.push(hrefFor(filters, n));
+  };
+  return (
+    <nav
+      aria-label="Pages"
+      style={{
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        gap: 6,
+        flexWrap: "wrap",
+        marginTop: compact ? 0 : 20,
+      }}
+    >
+      <PageLink href={hrefFor(filters, 1)} enabled={currentPage > 1} label="First page">
+        <ChevronsLeft size={15} />
+        {!compact && " First"}
+      </PageLink>
+      <PageLink href={hrefFor(filters, currentPage - 1)} enabled={currentPage > 1} label="Previous page">
+        <ChevronLeft size={15} />
+        {!compact && " Previous"}
+      </PageLink>
+      {pageWindow(currentPage, totalPages).map((p, i) =>
+        p === "…" ? (
+          <span key={`gap-${i}`} style={{ ...mutedStyle, padding: "0 2px" }}>
+            …
+          </span>
+        ) : (
+          <PageLink key={p} href={hrefFor(filters, p)} enabled current={p === currentPage} label={`Page ${p}`}>
+            {p}
+          </PageLink>
+        )
+      )}
+      <PageLink href={hrefFor(filters, currentPage + 1)} enabled={currentPage < totalPages} label="Next page">
+        {!compact && "Next "}
+        <ChevronRight size={15} />
+      </PageLink>
+      <PageLink href={hrefFor(filters, totalPages)} enabled={currentPage < totalPages} label="Last page">
+        {!compact && "Last "}
+        <ChevronsRight size={15} />
+      </PageLink>
+      {!compact && (
+        <form onSubmit={jump} style={{ display: "flex", alignItems: "center", gap: 6, marginLeft: 8 }}>
+          <label htmlFor="go-to-page" style={mutedStyle}>
+            Go to page
+          </label>
+          <input
+            id="go-to-page"
+            type="number"
+            min={1}
+            max={totalPages}
+            value={goTo}
+            onChange={(e) => setGoTo(e.target.value)}
+            placeholder={String(currentPage)}
+            style={{ ...inputStyle, width: 64, padding: "6px 8px" }}
+          />
+          <span style={mutedStyle}>of {totalPages}</span>
+          <button type="submit" style={{ ...secondaryButtonStyle, padding: "6px 10px" }}>
+            Go
+          </button>
+        </form>
+      )}
+    </nav>
+  );
+}
+
+function PageLink({ href, enabled, current = false, label, children }) {
   return (
     <Link
       href={enabled ? href : "#"}
       aria-disabled={!enabled}
+      aria-label={label}
+      aria-current={current ? "page" : undefined}
       style={{
         display: "flex",
         alignItems: "center",
+        justifyContent: "center",
         gap: 4,
-        padding: "7px 12px",
+        minWidth: 34,
+        padding: "7px 10px",
         borderRadius: 8,
-        border: "1px solid var(--lh-line)",
+        border: `1px solid ${current ? "var(--lh-navy)" : "var(--lh-line)"}`,
+        background: current ? "var(--lh-navy)" : "white",
         fontSize: 13,
         fontWeight: 600,
-        color: enabled ? "var(--lh-navy-soft)" : "var(--lh-slate-light)",
+        color: current ? "white" : enabled ? "var(--lh-navy-soft)" : "var(--lh-slate-light)",
         textDecoration: "none",
         pointerEvents: enabled ? "auto" : "none",
         opacity: enabled ? 1 : 0.5,
