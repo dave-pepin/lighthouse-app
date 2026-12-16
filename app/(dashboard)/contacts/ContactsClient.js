@@ -3,10 +3,10 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Search, Plus, Upload, Tags, Copy, Download, Bookmark, X, ChevronLeft, ChevronRight } from "lucide-react";
+import { Search, Plus, Upload, Tags, Copy, Download, Bookmark, X, ChevronLeft, ChevronRight, Trash2 } from "lucide-react";
 import { filtersToParams, hasAnyFilter, EMPTY_FILTERS, fullName, formatDate, formatPhone, toCsv, EXPORT_COLUMNS } from "@/lib/contacts";
 import { runAction, fireAction } from "@/lib/runAction";
-import { saveGroup, deleteGroup, listMatchingContacts } from "./actions";
+import { saveGroup, deleteGroup, listMatchingContacts, deleteContacts } from "./actions";
 import {
   pageStyle,
   cardStyle,
@@ -42,6 +42,10 @@ export default function ContactsClient({ filters, rows, total, loadError, curren
   const [showGroupForm, setShowGroupForm] = useState(false);
   const [busy, setBusy] = useState("");
   const debounceRef = useRef(null);
+  // Contacts ticked for a batch delete. Kept across pages and searches, so
+  // the agent can tick a few here, search, tick a few more, then delete.
+  const [selected, setSelected] = useState(() => new Set());
+  const [deleting, setDeleting] = useState(false);
 
   // Keep the box in step when the URL changes from elsewhere (a group link, Clear).
   useEffect(() => setQ(filters.q), [filters.q]);
@@ -101,6 +105,52 @@ export default function ContactsClient({ filters, rows, total, loadError, curren
       setError(err.message || "Couldn't export those contacts.");
     }
     setBusy("");
+  };
+
+  const toggleSelected = (id, on) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      on ? next.add(id) : next.delete(id);
+      return next;
+    });
+
+  const pageIds = rows.map((c) => c.id);
+  const allOnPageSelected = pageIds.length > 0 && pageIds.every((id) => selected.has(id));
+
+  const toggleSelectPage = (on) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      pageIds.forEach((id) => (on ? next.add(id) : next.delete(id)));
+      return next;
+    });
+
+  const handleSelectAllMatching = async () => {
+    setError("");
+    setBusy("select");
+    try {
+      const all = await runAction(listMatchingContacts(filters));
+      setSelected((prev) => new Set([...prev, ...all.map((c) => c.id)]));
+    } catch (err) {
+      setError(err.message || "Couldn't select those contacts.");
+    }
+    setBusy("");
+  };
+
+  const handleDeleteSelected = async () => {
+    const n = selected.size;
+    if (!n) return;
+    if (!confirm(`Delete ${n.toLocaleString()} contact${n === 1 ? "" : "s"}? Their notes and tags go with them. This can't be undone.`)) return;
+    setError("");
+    setDeleting(true);
+    try {
+      const { deleted } = await runAction(deleteContacts([...selected]));
+      setSelected(new Set());
+      flash(`Deleted ${deleted.toLocaleString()} contact${deleted === 1 ? "" : "s"}.`);
+      router.refresh();
+    } catch (err) {
+      setError(err.message || "Couldn't delete those contacts.");
+    }
+    setDeleting(false);
   };
 
   const handleSaveGroup = async (e) => {
@@ -330,9 +380,57 @@ export default function ContactsClient({ filters, rows, total, loadError, curren
           {notice && <div style={{ ...cardStyle, background: "var(--lh-teal-soft)", borderColor: "#BFE0DC", fontSize: 13, marginBottom: 10 }}>{notice}</div>}
           {(error || loadError) && <div style={{ ...errorStyle, marginBottom: 10 }}>{error || loadError}</div>}
 
+          {rows.length > 0 && (
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 12,
+                flexWrap: "wrap",
+                padding: "8px 14px",
+                marginBottom: 8,
+                borderRadius: 10,
+                border: `1px solid ${selected.size ? "var(--lh-blue-line)" : "transparent"}`,
+                background: selected.size ? "var(--lh-blue-wash)" : "transparent",
+              }}
+            >
+              <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, color: "var(--lh-navy)", cursor: "pointer" }}>
+                <input type="checkbox" checked={allOnPageSelected} onChange={(e) => toggleSelectPage(e.target.checked)} />
+                Select this page
+              </label>
+              {total > rows.length && (
+                <button type="button" style={linkButtonStyle} onClick={handleSelectAllMatching} disabled={busy === "select"}>
+                  {busy === "select" ? "Selecting…" : `Select all ${total.toLocaleString()}${anyFilter ? " matching" : ""}`}
+                </button>
+              )}
+              {selected.size > 0 && (
+                <>
+                  <span style={{ fontSize: 13, fontWeight: 700, color: "var(--lh-navy)" }}>{selected.size.toLocaleString()} selected</span>
+                  <button type="button" style={linkButtonStyle} onClick={() => setSelected(new Set())}>
+                    Clear selection
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleDeleteSelected}
+                    disabled={deleting}
+                    style={{ ...primaryButtonStyle, background: "#B42318", marginLeft: "auto", padding: "7px 12px" }}
+                  >
+                    <Trash2 size={14} /> {deleting ? "Deleting…" : `Delete ${selected.size.toLocaleString()}`}
+                  </button>
+                </>
+              )}
+            </div>
+          )}
+
           <div style={{ ...cardStyle, padding: 0, overflow: "hidden" }}>
             {rows.map((c, i) => (
-              <ContactRow key={c.id} contact={c} first={i === 0} />
+              <ContactRow
+                key={c.id}
+                contact={c}
+                first={i === 0}
+                checked={selected.has(c.id)}
+                onCheck={(on) => toggleSelected(c.id, on)}
+              />
             ))}
             {rows.length === 0 && !loadError && (
               <div style={{ padding: "28px 18px", textAlign: "center", ...mutedStyle, fontSize: 14 }}>
@@ -432,15 +530,22 @@ function PageLink({ href, enabled, children }) {
   );
 }
 
-function ContactRow({ contact: c, first }) {
+function ContactRow({ contact: c, first, checked, onCheck }) {
   const place = [c.city, c.state].filter(Boolean).join(", ");
   const tags = c.tags || [];
   return (
-    <Link
-      href={`/contacts/${c.id}`}
-      className="lh-contact-row"
-      style={{ borderTop: first ? "none" : "1px solid var(--lh-line)" }}
+    <div
+      style={{
+        display: "flex",
+        alignItems: "stretch",
+        borderTop: first ? "none" : "1px solid var(--lh-line)",
+        background: checked ? "var(--lh-blue-wash)" : undefined,
+      }}
     >
+      <label style={{ display: "flex", alignItems: "flex-start", padding: "15px 0 13px 16px", cursor: "pointer" }}>
+        <input type="checkbox" checked={checked} onChange={(e) => onCheck(e.target.checked)} aria-label={`Select ${fullName(c) || "contact"}`} />
+      </label>
+      <Link href={`/contacts/${c.id}`} className="lh-contact-row" style={{ flex: 1, minWidth: 0 }}>
       <div style={{ minWidth: 0 }}>
         <div style={{ fontSize: 14.5, fontWeight: 600, color: "var(--lh-navy)" }}>{fullName(c) || "Unnamed"}</div>
         <div style={{ ...mutedStyle, marginTop: 2, display: "flex", flexWrap: "wrap", columnGap: 24, rowGap: 2 }}>
@@ -466,6 +571,7 @@ function ContactRow({ contact: c, first }) {
         </div>
         {c.closing_date && <div style={{ ...mutedStyle, marginTop: 2 }}>Closed {formatDate(c.closing_date)}</div>}
       </div>
-    </Link>
+      </Link>
+    </div>
   );
 }

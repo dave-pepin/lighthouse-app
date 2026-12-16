@@ -86,6 +86,23 @@ export const deleteContact = withActionErrors(async function deleteContact(conta
   revalidatePath("/contacts");
 });
 
+// Batch delete from the Contacts list. RLS limits the delete to the
+// caller's own contacts, so ids that aren't theirs are simply skipped.
+export const deleteContacts = withActionErrors(async function deleteContacts(ids) {
+  const { supabase } = await requireAgent();
+  const clean = [...new Set((Array.isArray(ids) ? ids : []).filter((id) => /^[0-9a-f-]{36}$/i.test(String(id))))];
+  if (clean.length === 0) throw new Error("Select at least one contact.");
+  if (clean.length > 20000) throw new Error("Too many contacts at once.");
+  let deleted = 0;
+  for (let i = 0; i < clean.length; i += 200) {
+    const { data, error } = await supabase.from("contacts").delete().in("id", clean.slice(i, i + 200)).select("id");
+    if (error) throw new Error(`Couldn't delete those contacts. ${deleted} were deleted before it stopped.`);
+    deleted += data?.length || 0;
+  }
+  revalidatePath("/contacts", "layout");
+  return { deleted };
+});
+
 export const markContactedToday = withActionErrors(async function markContactedToday(contactId) {
   const { supabase } = await requireAgent();
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago" }).format(new Date());
