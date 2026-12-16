@@ -9,7 +9,7 @@ import { runAction } from "@/lib/runAction";
 import { importContactsChunk, finishImport } from "../actions";
 import { cardStyle, primaryButtonStyle, secondaryButtonStyle, mutedStyle, errorStyle, labelStyle } from "../ui";
 
-const CHUNK = 200;
+const CHUNK = 100;
 const MAX_BYTES = 10 * 1024 * 1024;
 const PREVIEW_FIELDS = ["first_name", "last_name", "phone", "email", "city", "closing_date", "tags"];
 const FIELD_LABELS = {
