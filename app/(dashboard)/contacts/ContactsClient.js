@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Search, Plus, Upload, Tags, Copy, Download, Bookmark, X, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Trash2 } from "lucide-react";
-import { filtersToParams, hasAnyFilter, EMPTY_FILTERS, fullName, formatDate, formatPhone, pageWindow, toCsv, EXPORT_COLUMNS } from "@/lib/contacts";
+import { filtersToParams, hasAnyFilter, EMPTY_FILTERS, fullName, formatDate, formatPhone, pageWindow, MISSING_FIELDS, toCsv, EXPORT_COLUMNS } from "@/lib/contacts";
 import { runAction, fireAction } from "@/lib/runAction";
 import { saveGroup, deleteGroup, listMatchingContacts, deleteContacts } from "./actions";
 import {
@@ -295,6 +295,24 @@ export default function ContactsClient({ filters, rows, total, loadError, curren
                 <input type="checkbox" checked={filters.anniversaryThisMonth} onChange={(e) => apply({ anniversaryThisMonth: e.target.checked })} />
                 Home anniversary this month
               </label>
+            </div>
+
+            <div style={{ display: "flex", gap: 14, flexWrap: "wrap", alignItems: "center", marginTop: 10 }}>
+              <span style={{ ...labelStyle, marginBottom: 0 }}>Missing:</span>
+              {MISSING_FIELDS.map((m) => (
+                <label key={m.key} style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, color: "var(--lh-navy)" }}>
+                  <input
+                    type="checkbox"
+                    checked={filters.missing.includes(m.key)}
+                    onChange={(e) =>
+                      apply({
+                        missing: e.target.checked ? [...filters.missing, m.key] : filters.missing.filter((k) => k !== m.key),
+                      })
+                    }
+                  />
+                  {m.label}
+                </label>
+              ))}
               {anyFilter && (
                 <button type="button" style={linkButtonStyle} onClick={() => { setQ(""); apply(EMPTY_FILTERS); }}>
                   Clear filters
