@@ -9,6 +9,7 @@ import { runAction, fireAction } from "@/lib/runAction";
 import { addContactNote, deleteContactNote, deleteContact, markContactedToday } from "../actions";
 import ContactForm from "../ContactForm";
 import TagChecklist from "./TagChecklist";
+import CallRhythm from "./CallRhythm";
 import {
   cardStyle,
   inputAreaStyle,
@@ -41,7 +42,7 @@ function yearsSince(dateString) {
   return years;
 }
 
-export default function ContactDetailClient({ contact: c, tags, notes, journey, allTags }) {
+export default function ContactDetailClient({ contact: c, tags, notes, journey, allTags, callSchedule, callTagRule, today }) {
   const router = useRouter();
   const [editing, setEditing] = useState(false);
   const [noteText, setNoteText] = useState("");
@@ -165,6 +166,8 @@ export default function ContactDetailClient({ contact: c, tags, notes, journey, 
             </button>
           </div>
 
+          <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+          <CallRhythm contactId={c.id} override={c.call_every_days} tagRule={callTagRule} schedule={callSchedule} today={today} />
           <div style={inputAreaStyle}>
             <div style={{ ...labelStyle, marginBottom: 8 }}>Notes</div>
             <form onSubmit={handleAddNote} style={{ marginBottom: 14 }}>
@@ -202,6 +205,7 @@ export default function ContactDetailClient({ contact: c, tags, notes, journey, 
               ))}
               {notes.length === 0 && <span style={mutedStyle}>No notes yet.</span>}
             </div>
+          </div>
           </div>
         </div>
       )}

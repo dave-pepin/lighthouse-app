@@ -3,6 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { withActionErrors } from "@/lib/actionErrors";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { todayCentral } from "@/lib/callRhythm";
 import { normalizeFilters, filtersToRpcArgs, parseBirthday, TAG_TYPES, IMPORT_FIELDS } from "@/lib/contacts";
 
 // Contacts belong to the signed-in agent alone (see add-contacts-migration.sql:
@@ -307,4 +309,56 @@ export const importContactsChunk = withActionErrors(async function importContact
 export const finishImport = withActionErrors(async function finishImport() {
   await requireAgent();
   revalidatePath("/contacts", "layout");
+});
+
+// ---------------------------------------------------------------- call reminders
+
+function cleanDays(value, { allowZero = false } = {}) {
+  if (value === null || value === undefined || value === "") return null;
+  const n = Number(value);
+  if (!Number.isInteger(n) || n < (allowZero ? 0 : 1) || n > 730) throw new Error("Pick how often to call.");
+  return n;
+}
+
+// A tag's rule, e.g. "sphere: every month". Turning a rule on (or changing
+// it) restarts its clock today, so people already overdue are spread over
+// the next cycle instead of all coming due at once.
+export const setTagCallRhythm = withActionErrors(async function setTagCallRhythm(tagId, days) {
+  const { supabase } = await requireAgent();
+  const value = cleanDays(days);
+  const { error } = await supabase
+    .from("contact_tags")
+    .update({ call_every_days: value, call_rule_since: value ? todayCentral() : null })
+    .eq("id", tagId);
+  if (error) throw new Error("Couldn't save that call rule.");
+  revalidatePath("/settings");
+  revalidatePath("/contacts", "layout");
+});
+
+// One contact: null = follow their tags, 0 = no reminders, n = every n days.
+export const setContactCallRhythm = withActionErrors(async function setContactCallRhythm(contactId, days) {
+  const { supabase } = await requireAgent();
+  const value = cleanDays(days, { allowZero: true });
+  const { error } = await supabase
+    .from("contacts")
+    .update({ call_every_days: value, call_rhythm_since: value ? todayCentral() : null })
+    .eq("id", contactId);
+  if (error) throw new Error("Couldn't save how often to call.");
+  revalidatePath(`/contacts/${contactId}`);
+  revalidatePath("/contacts");
+});
+
+// The private address of the agent's call calendar. Made on first use;
+// "reset" replaces it, so an old copy of the link stops working.
+export const getCalendarLink = withActionErrors(async function getCalendarLink(reset = false) {
+  const { supabase, userId } = await requireAgent();
+  const { data: me } = await supabase.from("users").select("calendar_token").eq("id", userId).maybeSingle();
+  let token = me?.calendar_token;
+  if (!token || reset) {
+    token = crypto.randomUUID();
+    const { error } = await createAdminClient().from("users").update({ calendar_token: token }).eq("id", userId);
+    if (error) throw new Error("Couldn't make your calendar link.");
+  }
+  revalidatePath("/settings");
+  return { token };
 });

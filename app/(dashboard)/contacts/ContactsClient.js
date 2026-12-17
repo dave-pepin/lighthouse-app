@@ -7,6 +7,7 @@ import { Search, Plus, Upload, Tags, Copy, Download, Bookmark, X, ChevronLeft, C
 import { filtersToParams, hasAnyFilter, EMPTY_FILTERS, fullName, formatDate, formatPhone, pageWindow, MISSING_FIELDS, toCsv, EXPORT_COLUMNS } from "@/lib/contacts";
 import { runAction, fireAction } from "@/lib/runAction";
 import { saveGroup, deleteGroup, listMatchingContacts, deleteContacts } from "./actions";
+import CallsDue from "./CallsDue";
 import {
   pageStyle,
   cardStyle,
@@ -31,7 +32,7 @@ function sameFilters(a, b) {
   return filtersToParams(a).toString() === filtersToParams(b).toString();
 }
 
-export default function ContactsClient({ filters, rows, total, loadError, currentPage, pageSize, tags, groups }) {
+export default function ContactsClient({ filters, rows, total, loadError, currentPage, pageSize, tags, groups, callsDue = [], today }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [q, setQ] = useState(filters.q);
@@ -194,6 +195,8 @@ export default function ContactsClient({ filters, rows, total, loadError, curren
           </Link>
         </div>
       </div>
+
+      <CallsDue due={callsDue} today={today} hasRules={tags.some((t) => t.callEveryDays) || callsDue.length > 0} />
 
       <div className="lh-contacts-layout">
         <aside style={{ display: "flex", flexDirection: "column", gap: 14 }}>

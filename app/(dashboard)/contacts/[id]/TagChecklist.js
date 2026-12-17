@@ -49,6 +49,7 @@ export default function TagChecklist({ contactId, allTags, selectedIds }) {
     setSaving((s) => new Set(s).add(tagId));
     try {
       await runAction(setContactTag(contactId, tagId, on));
+      router.refresh(); // a tag can change how often to call this contact
     } catch (err) {
       setSelected((s) => {
         const n = new Set(s);

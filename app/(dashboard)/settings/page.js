@@ -8,6 +8,8 @@ import MilestoneTemplateSettings from "./MilestoneTemplateSettings";
 import AgentContactForm from "./AgentContactForm";
 import OverdueDigestForm from "./OverdueDigestForm";
 import AnniversaryDigestForm from "./AnniversaryDigestForm";
+import CallRemindersSettings from "./CallRemindersSettings";
+import { headers } from "next/headers";
 import MarketImpactDigestForm from "./MarketImpactDigestForm";
 import AgentBrandingForm from "./AgentBrandingForm";
 import DelegateAccessForm from "./DelegateAccessForm";
@@ -31,12 +33,23 @@ export default async function SettingsPage() {
   const { data: profile } = await supabase
     .from("users")
     .select(
-      "full_name, agency_id, sms_phone_number, reply_to_email, overdue_digest_threshold_days, anniversary_digest_enabled, market_impact_report_frequency, profile_photo_path, logo_path, brand_color, office_address, office_city, office_state, office_zip, cell_phone, office_phone, fax_number, show_footer_name, license_numbers"
+      "full_name, agency_id, sms_phone_number, reply_to_email, overdue_digest_threshold_days, anniversary_digest_enabled, calendar_token, market_impact_report_frequency, profile_photo_path, logo_path, brand_color, office_address, office_city, office_state, office_zip, cell_phone, office_phone, fax_number, show_footer_name, license_numbers"
     )
     .eq("id", user.id)
     .maybeSingle();
 
   if (!profile) redirect("/client/portal");
+
+  const [{ data: callTags }, requestHeaders] = await Promise.all([
+    supabase.from("contact_tags").select("id, name, call_every_days, contact_tag_links(count)").order("name"),
+    headers(),
+  ]);
+  const callTagList = (callTags || []).map((t) => ({
+    id: t.id,
+    name: t.name,
+    call_every_days: t.call_every_days,
+    count: t.contact_tag_links?.[0]?.count ?? 0,
+  }));
 
   const { data: agency } = await supabase
     .from("agencies")
@@ -184,6 +197,17 @@ export default async function SettingsPage() {
           <OverdueDigestForm thresholdDays={profile.overdue_digest_threshold_days} />
           <AnniversaryDigestForm enabled={profile.anniversary_digest_enabled} />
         </div>
+      </div>
+
+      <div id="call-reminders" style={{ marginBottom: 40, scrollMarginTop: 20 }}>
+        <h2 className="lh-display" style={{ fontSize: 20, fontWeight: 600, margin: "0 0 4px" }}>
+          Call reminders
+        </h2>
+        <p style={{ fontSize: 14, color: "var(--lh-slate)", marginBottom: 20 }}>
+          Decide how often you want to talk to each group of contacts. Who&apos;s due shows at the top of
+          Contacts and, if you subscribe, on your calendar.
+        </p>
+        <CallRemindersSettings tags={callTagList} calendarToken={profile.calendar_token} host={requestHeaders.get("host")} />
       </div>
 
       <div style={{ marginBottom: 40 }}>
