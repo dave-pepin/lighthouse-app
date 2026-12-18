@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { birthdayInputValue, formatPhone } from "@/lib/contacts";
 import { runAction } from "@/lib/runAction";
 import { saveContact } from "./actions";
+import NewContactTags from "./NewContactTags";
 import { inputAreaStyle, inputStyle, labelStyle, primaryButtonStyle, secondaryButtonStyle, errorStyle, mutedStyle } from "./ui";
 
 const SECTIONS = [
@@ -58,10 +59,11 @@ function initialValues(contact) {
 
 // Add (no contact) or edit (contact given). On add, the agent can type
 // tags too; on edit, tags are handled on the detail page itself.
-export default function ContactForm({ contact = null, onDone, tagSuggestions = [] }) {
+export default function ContactForm({ contact = null, onDone, allTags = [] }) {
   const router = useRouter();
   const [values, setValues] = useState(() => initialValues(contact));
   const [tagText, setTagText] = useState("");
+  const [checkedTags, setCheckedTags] = useState(() => new Set());
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -72,7 +74,7 @@ export default function ContactForm({ contact = null, onDone, tagSuggestions = [
     setSaving(true);
     setError("");
     try {
-      const tags = tagText.split(",").map((t) => t.trim()).filter(Boolean);
+      const tags = [...new Set([...checkedTags, ...tagText.split(",").map((t) => t.trim()).filter(Boolean)])];
       const { id } = await runAction(
         saveContact(contact?.id || null, {
           ...values,
@@ -113,24 +115,19 @@ export default function ContactForm({ contact = null, onDone, tagSuggestions = [
       ))}
 
       {!contact && (
-        <div style={inputAreaStyle}>
-          <label style={labelStyle} htmlFor="contact-tags">
-            Tags, separated by commas
-          </label>
-          <input
-            id="contact-tags"
-            value={tagText}
-            onChange={(e) => setTagText(e.target.value)}
-            placeholder="past client, Chiefs, golf"
-            list="contact-tag-suggestions"
-            style={inputStyle}
-          />
-          <datalist id="contact-tag-suggestions">
-            {tagSuggestions.map((t) => (
-              <option key={t} value={t} />
-            ))}
-          </datalist>
-        </div>
+        <NewContactTags
+          allTags={allTags}
+          selected={checkedTags}
+          onToggle={(name, on) =>
+            setCheckedTags((prev) => {
+              const next = new Set(prev);
+              on ? next.add(name) : next.delete(name);
+              return next;
+            })
+          }
+          newTags={tagText}
+          onNewTags={setTagText}
+        />
       )}
 
       {error && <div style={errorStyle}>{error}</div>}
