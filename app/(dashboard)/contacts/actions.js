@@ -370,3 +370,16 @@ export const setCallDigestEnabled = withActionErrors(async function setCallDiges
   if (error) throw new Error("Couldn't save that preference.");
   revalidatePath("/settings");
 });
+
+// Pause the weekday call email and the Friday anniversary email through a
+// date (sick days, vacations); null resumes them now.
+export const setEmailsPausedUntil = withActionErrors(async function setEmailsPausedUntil(date) {
+  const { userId } = await requireAgent();
+  const value = date ? String(date).slice(0, 10) : null;
+  if (value && !/^\d{4}-\d{2}-\d{2}$/.test(value)) throw new Error("Pick the date you'll be back.");
+  if (value && value < todayCentral()) throw new Error("Pick a date from today on.");
+  const { error } = await createAdminClient().from("users").update({ emails_paused_until: value }).eq("id", userId);
+  if (error) throw new Error("Couldn't save that.");
+  revalidatePath("/settings");
+  revalidatePath("/contacts");
+});

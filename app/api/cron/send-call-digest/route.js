@@ -3,7 +3,7 @@ import * as Sentry from "@sentry/nextjs";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendEmailBatch, buildAgentEmail } from "@/lib/notify";
 import { todayCentral } from "@/lib/callRhythm";
-import { groupWeek, isWeekday, buildCallDigestSubject, buildCallDigestMessage } from "@/lib/callDigest";
+import { groupWeek, isWeekday, isPaused, leftThisWeek, buildCallDigestSubject, buildCallDigestMessage } from "@/lib/callDigest";
 import { runWithConcurrencyLimit } from "@/lib/concurrency";
 import { withProductionMonitor } from "@/lib/cronMonitor";
 
@@ -11,8 +11,10 @@ export const maxDuration = 300;
 
 const CONCURRENCY_LIMIT = 5;
 
-// Weekday-morning email to each agent: who to call today (overdue first),
-// the rest of the week, and who they've checked off since Monday. Run by
+// Weekday-morning email to each agent: everyone still to call this week
+// (Monday = the whole week; each later day = who's left, overdue first) and
+// who they've checked off since Monday. Skipped while the agent has emails
+// paused (users.emails_paused_until) or once everyone's checked off. Run by
 // Vercel Cron every morning (vercel.json); it does nothing on Saturday or
 // Sunday in Chicago, and users.last_call_digest_sent_on stops a second send
 // on the same day. Agents with no call rhythms set get nothing. Agent-facing
@@ -48,18 +50,19 @@ async function runCallDigest(origin, force) {
   const admin = createAdminClient();
   const { data: agents, error } = await admin
     .from("users")
-    .select("id, email, full_name, call_digest_enabled, last_call_digest_sent_on")
+    .select("id, email, full_name, call_digest_enabled, last_call_digest_sent_on, emails_paused_until")
     .neq("call_digest_enabled", false);
   if (error) throw new Error(error.message);
 
   const recipients = [];
   for (const agent of agents || []) {
     if (!agent.email || agent.last_call_digest_sent_on === today) continue;
+    if (isPaused(agent.emails_paused_until, today)) continue;
     const { data: schedule, error: schedErr } = await admin.rpc("call_schedule", { p_agent: agent.id });
     if (schedErr) throw new Error(schedErr.message);
     if (!schedule?.length) continue; // no rhythms set up: nothing to say
     const week = groupWeek(schedule, today);
-    if (!week.today.length && !week.days.length) continue;
+    if (!leftThisWeek(week).length) continue; // everyone's checked off: no email
     recipients.push({ agent, week });
   }
 
@@ -67,7 +70,7 @@ async function runCallDigest(origin, force) {
     recipients.map(({ agent, week }) =>
       buildAgentEmail({
         to: agent.email,
-        subject: buildCallDigestSubject(week),
+        subject: buildCallDigestSubject(week, today),
         message: buildCallDigestMessage({ fullName: agent.full_name, week, today, origin }),
       })
     )

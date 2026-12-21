@@ -5,7 +5,9 @@ import { useRouter } from "next/navigation";
 import { Copy, Check, RefreshCw, X, Plus } from "lucide-react";
 import { RHYTHM_CHOICES, rhythmLabel } from "@/lib/callRhythm";
 import { runAction } from "@/lib/runAction";
-import { setTagCallRhythm, getCalendarLink, setCallDigestEnabled } from "../contacts/actions";
+import { setTagCallRhythm, getCalendarLink, setCallDigestEnabled, setEmailsPausedUntil } from "../contacts/actions";
+import { todayCentral } from "@/lib/callRhythm";
+import { formatDate } from "@/lib/contacts";
 
 const box = {
   background: "var(--lh-paper)",
@@ -39,7 +41,7 @@ const muted = { fontSize: 12.5, color: "var(--lh-slate)" };
 
 // Settings > Call reminders: how often to call each tag, and the private
 // calendar link for Apple Calendar (app/api/calendar/[token]).
-export default function CallRemindersSettings({ tags, calendarToken, host, digestEnabled = true }) {
+export default function CallRemindersSettings({ tags, calendarToken, host, digestEnabled = true, pausedUntil = null }) {
   const router = useRouter();
   const [tagId, setTagId] = useState("");
   const [days, setDays] = useState("30");
@@ -48,6 +50,29 @@ export default function CallRemindersSettings({ tags, calendarToken, host, diges
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [digestOn, setDigestOn] = useState(digestEnabled !== false);
+  const today = todayCentral();
+  const activePause = pausedUntil && String(pausedUntil).slice(0, 10) >= today ? String(pausedUntil).slice(0, 10) : "";
+  const [paused, setPaused] = useState(!!activePause);
+  const [pauseUntil, setPauseUntil] = useState(activePause);
+  const [pauseMsg, setPauseMsg] = useState("");
+
+  const savePause = async (on, until) => {
+    setError("");
+    setPauseMsg("");
+    if (on && !until) {
+      setPaused(true);
+      setPauseMsg("Pick the last day you'll be away, and the emails start again the next morning.");
+      return;
+    }
+    try {
+      await runAction(setEmailsPausedUntil(on ? until : null));
+      setPaused(on);
+      setPauseMsg(on ? `Paused through ${formatDate(until)}.` : "Emails are back on.");
+      router.refresh();
+    } catch (err) {
+      setError(err.message);
+    }
+  };
 
   const rules = tags.filter((t) => t.call_every_days).sort((a, b) => a.call_every_days - b.call_every_days || a.name.localeCompare(b.name));
   const available = tags.filter((t) => !t.call_every_days);
@@ -183,11 +208,48 @@ export default function CallRemindersSettings({ tags, calendarToken, host, diges
           <span>
             <span style={{ fontSize: 14, fontWeight: 700, color: "var(--lh-navy)", display: "block" }}>Weekday call email</span>
             <span style={{ ...muted, display: "block", marginTop: 2 }}>
-              Monday to Friday around 7am: who to call today (anyone overdue first), who&apos;s coming up the rest of
-              the week, and who you&apos;ve checked off so far. No email on days with nothing scheduled.
+              Monday to Friday around 7am. Monday&apos;s lists everyone to call that week; each day after lists
+              who&apos;s still left (anyone overdue first) and who you&apos;ve checked off. No email once everyone&apos;s done.
             </span>
           </span>
         </label>
+      </div>
+
+      <div style={{ ...box, borderColor: paused ? "var(--lh-blue-line)" : "var(--lh-line)", background: paused ? "var(--lh-blue-wash)" : box.background }}>
+        <label style={{ display: "flex", alignItems: "flex-start", gap: 10, cursor: "pointer" }}>
+          <input
+            type="checkbox"
+            checked={paused}
+            onChange={(e) => (e.target.checked ? (setPaused(true), pauseUntil && savePause(true, pauseUntil)) : savePause(false, null))}
+            style={{ marginTop: 3 }}
+          />
+          <span>
+            <span style={{ fontSize: 14, fontWeight: 700, color: "var(--lh-navy)", display: "block" }}>Pause reminder emails (sick or on vacation)</span>
+            <span style={{ ...muted, display: "block", marginTop: 2 }}>
+              Stops the weekday call email and the Friday anniversary email until you&apos;re back. Your calls
+              stay on the This week list in Lighthouse; anything you miss carries over.
+            </span>
+          </span>
+        </label>
+        {paused && (
+          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginTop: 10, marginLeft: 26 }}>
+            <label htmlFor="pause-until" style={{ fontSize: 13, color: "var(--lh-navy)" }}>
+              Last day away
+            </label>
+            <input
+              id="pause-until"
+              type="date"
+              min={today}
+              value={pauseUntil}
+              onChange={(e) => {
+                setPauseUntil(e.target.value);
+                if (e.target.value) savePause(true, e.target.value);
+              }}
+              style={input}
+            />
+          </div>
+        )}
+        {pauseMsg && <div style={{ ...muted, color: "var(--lh-teal)", fontWeight: 600, marginTop: 8, marginLeft: 26 }}>{pauseMsg}</div>}
       </div>
 
       <div style={box}>

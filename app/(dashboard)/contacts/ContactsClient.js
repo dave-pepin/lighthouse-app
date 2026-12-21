@@ -32,7 +32,7 @@ function sameFilters(a, b) {
   return filtersToParams(a).toString() === filtersToParams(b).toString();
 }
 
-export default function ContactsClient({ filters, rows, total, loadError, currentPage, pageSize, tags, groups, callSchedule = [], today }) {
+export default function ContactsClient({ filters, rows, total, loadError, currentPage, pageSize, tags, groups, callSchedule = [], today, emailsPausedUntil = null }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [q, setQ] = useState(filters.q);
@@ -196,7 +196,7 @@ export default function ContactsClient({ filters, rows, total, loadError, curren
         </div>
       </div>
 
-      <CallsDue schedule={callSchedule} today={today} hasRules={tags.some((t) => t.callEveryDays) || callSchedule.length > 0} />
+      <CallsDue schedule={callSchedule} today={today} hasRules={tags.some((t) => t.callEveryDays) || callSchedule.length > 0} pausedUntil={emailsPausedUntil} />
 
       <div className="lh-contacts-layout">
         <aside style={{ display: "flex", flexDirection: "column", gap: 14 }}>

@@ -83,13 +83,16 @@ async function runAnniversaryDigest(origin, force) {
   for (let i = 0; i < agentIds.length; i += 200) {
     const { data, error } = await admin
       .from("users")
-      .select("id, email, full_name, anniversary_digest_enabled, last_anniversary_digest_sent_at")
+      .select("id, email, full_name, anniversary_digest_enabled, last_anniversary_digest_sent_at, emails_paused_until")
       .in("id", agentIds.slice(i, i + 200));
     if (error) throw new Error(error.message);
     agents.push(...data);
   }
 
-  const { window, recipients } = findAnniversaryDigestRecipients({ contacts, agents, today, now });
+  // Agents who paused their reminder emails in Settings get none this week.
+  const todayIso = `${today.y}-${String(today.m).padStart(2, "0")}-${String(today.d).padStart(2, "0")}`;
+  const activeAgents = agents.filter((a) => !a.emails_paused_until || todayIso > String(a.emails_paused_until).slice(0, 10));
+  const { window, recipients } = findAnniversaryDigestRecipients({ contacts, agents: activeAgents, today, now });
 
   const emails = recipients.map((recipient) =>
     buildAgentEmail({

@@ -137,3 +137,8 @@ grant execute on function my_call_schedule(date) to authenticated;
 -- and the date it last went out so a repeat trigger can't send it twice.
 alter table users add column if not exists call_digest_enabled boolean not null default true;
 alter table users add column if not exists last_call_digest_sent_on date;
+
+-- "Pause reminder emails until ..." in Settings (sick days, vacations): the
+-- weekday call email and the Friday anniversary email both skip an agent
+-- through this date, then start again on their own.
+alter table users add column if not exists emails_paused_until date;

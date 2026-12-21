@@ -17,7 +17,7 @@ const PER_DAY = 6;
 // who's due today (overdue rolled forward, oldest first), the rest of the
 // week by day, and who's been checked off since Monday. "Called" logs
 // today's call, which moves the person to their next date.
-export default function CallsDue({ schedule, today, hasRules }) {
+export default function CallsDue({ schedule, today, hasRules, pausedUntil = null }) {
   const router = useRouter();
   const [done, setDone] = useState(() => new Set());
   const [expanded, setExpanded] = useState(() => new Set());
@@ -71,13 +71,22 @@ export default function CallsDue({ schedule, today, hasRules }) {
           <PhoneCall size={16} color="var(--lh-navy)" />
           <span style={{ fontSize: 15, fontWeight: 700, color: "var(--lh-navy)" }}>This week&apos;s calls</span>
           <span style={mutedStyle}>
-            {formatDate(week.weekStart)} to {formatDate(week.weekEnd)} · {toGo} to go · {checkedOff} checked off
+            {formatDate(week.weekStart)} to {formatDate(week.weekEnd)} · {toGo} left · {checkedOff} checked off
           </span>
         </div>
         <Link href="/settings#call-reminders" style={{ ...linkButtonStyle, textDecoration: "none" }}>
           Call rules, email and calendar
         </Link>
       </div>
+
+      {pausedUntil && (
+        <div style={{ ...inputGroupStyle, fontSize: 13, color: "var(--lh-navy)", marginBottom: 12, padding: "8px 12px" }}>
+          Reminder emails are paused through {formatDate(pausedUntil)}.{" "}
+          <Link href="/settings#call-reminders" style={{ color: "var(--lh-teal)", fontWeight: 600 }}>
+            Change
+          </Link>
+        </div>
+      )}
 
       {sections.length === 0 && (
         <div style={{ ...mutedStyle, fontSize: 13.5, marginBottom: 8 }}>Nobody else is scheduled this week.</div>
