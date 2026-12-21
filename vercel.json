@@ -1,0 +1,6 @@
+{
+  "crons": [
+    { "path": "/api/cron/send-call-digest", "schedule": "0 13 * * *" },
+    { "path": "/api/cron/send-anniversary-digest", "schedule": "0 13 * * 5" }
+  ]
+}

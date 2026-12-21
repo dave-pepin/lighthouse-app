@@ -19,7 +19,7 @@ export default async function ContactsPage({ searchParams }) {
     supabase.rpc("search_contacts", filtersToRpcArgs(filters, { limit: PAGE_SIZE, offset: (currentPage - 1) * PAGE_SIZE })),
     supabase.from("contact_tags").select("id, name, type, call_every_days, contact_tag_links(count)").order("name"),
     supabase.from("contact_groups").select("id, name, filters").order("name"),
-    supabase.rpc("my_call_schedule", { p_until: today }),
+    supabase.rpc("my_call_schedule"),
   ]);
 
   const tagList = (tags || []).map((t) => ({
@@ -40,7 +40,7 @@ export default async function ContactsPage({ searchParams }) {
       pageSize={PAGE_SIZE}
       tags={tagList}
       groups={groups || []}
-      callsDue={due || []}
+      callSchedule={due || []}
       today={today}
     />
   );

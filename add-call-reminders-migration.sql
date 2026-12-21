@@ -13,6 +13,8 @@
 -- rule's start date (a stable hash of the contact id picks the day), so
 -- turning on "past clients every 3 months" doesn't put 350 calls on day one.
 -- A rhythm set on one contact isn't spread: they're due from the day it's set.
+-- Calls never land on a weekend: Saturday moves back to Friday, Sunday to
+-- Monday, and the catch-up spread counts business days only.
 --
 -- Values are assigned with ":= (select ...)" on purpose: the SQL Editor
 -- mistakes the usual form for creating a new table.
@@ -25,6 +27,21 @@ alter table users add column if not exists calendar_token uuid unique;
 
 -- Each contact's rhythm and next call date, for one agent. Internal: called
 -- by my_call_schedule() below (the app) and by the calendar feed (service role).
+-- p_days business days after p_start (Monday to Friday). A weekend start
+-- counts from the Monday after it. add_business_days(Fri, 1) = Mon.
+create or replace function add_business_days(p_start date, p_days int)
+returns date
+language sql
+immutable
+set search_path = public
+as $$
+  with s as (
+    select p_start + case extract(isodow from p_start) when 6 then 2 when 7 then 1 else 0 end as d
+  )
+  select d - (extract(isodow from d)::int - 1) + ((extract(isodow from d)::int - 1 + p_days) / 5) * 7 + ((extract(isodow from d)::int - 1 + p_days) % 5)
+  from s
+$$;
+
 drop function if exists my_call_schedule(date);
 drop function if exists call_schedule(uuid);
 
@@ -67,15 +84,22 @@ as $$
       case
         when last_contacted_at is not null and last_contacted_at + every_days >= since then last_contacted_at + every_days
         when is_override then since
-        else since + (abs(hashtext(id::text)) % every_days)
+        -- catch-up: a stable business day within the first cycle
+        else add_business_days(since, abs(hashtext(id::text)) % greatest(1, (every_days * 5) / 7))
       end as scheduled_on
     from rhythm
     where every_days is not null
   )
+  -- Business days only: a call that would land on a Saturday moves back to
+  -- Friday, one on a Sunday to Monday.
+  , weekday as (
+    select *, scheduled_on + case extract(isodow from scheduled_on) when 6 then -1 when 7 then 1 else 0 end as business_on
+    from scheduled
+  )
   select id, first_name, last_name, phone, email, every_days, rhythm_from, last_contacted_at,
-    scheduled_on,
-    greatest(current_date, scheduled_on) as due_on
-  from scheduled
+    business_on as scheduled_on,
+    greatest(current_date, business_on) as due_on
+  from weekday
 $$;
 
 revoke all on function call_schedule(uuid) from public, anon, authenticated;
@@ -108,3 +132,8 @@ $$;
 
 revoke all on function my_call_schedule(date) from public, anon;
 grant execute on function my_call_schedule(date) to authenticated;
+
+-- The weekday call email (app/api/cron/send-call-digest): on by default,
+-- and the date it last went out so a repeat trigger can't send it twice.
+alter table users add column if not exists call_digest_enabled boolean not null default true;
+alter table users add column if not exists last_call_digest_sent_on date;

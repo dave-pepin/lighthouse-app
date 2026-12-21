@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Copy, Check, RefreshCw, X, Plus } from "lucide-react";
 import { RHYTHM_CHOICES, rhythmLabel } from "@/lib/callRhythm";
 import { runAction } from "@/lib/runAction";
-import { setTagCallRhythm, getCalendarLink } from "../contacts/actions";
+import { setTagCallRhythm, getCalendarLink, setCallDigestEnabled } from "../contacts/actions";
 
 const box = {
   background: "var(--lh-paper)",
@@ -39,7 +39,7 @@ const muted = { fontSize: 12.5, color: "var(--lh-slate)" };
 
 // Settings > Call reminders: how often to call each tag, and the private
 // calendar link for Apple Calendar (app/api/calendar/[token]).
-export default function CallRemindersSettings({ tags, calendarToken, host }) {
+export default function CallRemindersSettings({ tags, calendarToken, host, digestEnabled = true }) {
   const router = useRouter();
   const [tagId, setTagId] = useState("");
   const [days, setDays] = useState("30");
@@ -47,6 +47,7 @@ export default function CallRemindersSettings({ tags, calendarToken, host }) {
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [digestOn, setDigestOn] = useState(digestEnabled !== false);
 
   const rules = tags.filter((t) => t.call_every_days).sort((a, b) => a.call_every_days - b.call_every_days || a.name.localeCompare(b.name));
   const available = tags.filter((t) => !t.call_every_days);
@@ -158,6 +159,35 @@ export default function CallRemindersSettings({ tags, calendarToken, host }) {
         <p style={{ ...muted, margin: "8px 0 0" }}>
           Need a tag that isn&apos;t listed, like &ldquo;warm&rdquo;? Add it in Contacts, then Manage tags.
         </p>
+      </div>
+
+      <div style={box}>
+        <label style={{ display: "flex", alignItems: "flex-start", gap: 10, cursor: "pointer" }}>
+          <input
+            type="checkbox"
+            checked={digestOn}
+            disabled={busy}
+            onChange={async (e) => {
+              const next = e.target.checked;
+              setDigestOn(next);
+              setError("");
+              try {
+                await runAction(setCallDigestEnabled(next));
+              } catch (err) {
+                setDigestOn(!next);
+                setError(err.message);
+              }
+            }}
+            style={{ marginTop: 3 }}
+          />
+          <span>
+            <span style={{ fontSize: 14, fontWeight: 700, color: "var(--lh-navy)", display: "block" }}>Weekday call email</span>
+            <span style={{ ...muted, display: "block", marginTop: 2 }}>
+              Monday to Friday around 7am: who to call today (anyone overdue first), who&apos;s coming up the rest of
+              the week, and who you&apos;ve checked off so far. No email on days with nothing scheduled.
+            </span>
+          </span>
+        </label>
       </div>
 
       <div style={box}>

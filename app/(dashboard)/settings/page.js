@@ -33,7 +33,7 @@ export default async function SettingsPage() {
   const { data: profile } = await supabase
     .from("users")
     .select(
-      "full_name, agency_id, sms_phone_number, reply_to_email, overdue_digest_threshold_days, anniversary_digest_enabled, calendar_token, market_impact_report_frequency, profile_photo_path, logo_path, brand_color, office_address, office_city, office_state, office_zip, cell_phone, office_phone, fax_number, show_footer_name, license_numbers"
+      "full_name, agency_id, sms_phone_number, reply_to_email, overdue_digest_threshold_days, anniversary_digest_enabled, calendar_token, call_digest_enabled, market_impact_report_frequency, profile_photo_path, logo_path, brand_color, office_address, office_city, office_state, office_zip, cell_phone, office_phone, fax_number, show_footer_name, license_numbers"
     )
     .eq("id", user.id)
     .maybeSingle();
@@ -207,7 +207,7 @@ export default async function SettingsPage() {
           Decide how often you want to talk to each group of contacts. Who&apos;s due shows at the top of
           Contacts and, if you subscribe, on your calendar.
         </p>
-        <CallRemindersSettings tags={callTagList} calendarToken={profile.calendar_token} host={requestHeaders.get("host")} />
+        <CallRemindersSettings tags={callTagList} calendarToken={profile.calendar_token} host={requestHeaders.get("host")} digestEnabled={profile.call_digest_enabled} />
       </div>
 
       <div style={{ marginBottom: 40 }}>

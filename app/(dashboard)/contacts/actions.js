@@ -362,3 +362,11 @@ export const getCalendarLink = withActionErrors(async function getCalendarLink(r
   revalidatePath("/settings");
   return { token };
 });
+
+// On/off for the weekday call email (app/api/cron/send-call-digest).
+export const setCallDigestEnabled = withActionErrors(async function setCallDigestEnabled(enabled) {
+  const { userId } = await requireAgent();
+  const { error } = await createAdminClient().from("users").update({ call_digest_enabled: enabled === true }).eq("id", userId);
+  if (error) throw new Error("Couldn't save that preference.");
+  revalidatePath("/settings");
+});
