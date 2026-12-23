@@ -348,6 +348,20 @@ export const setContactCallRhythm = withActionErrors(async function setContactCa
   revalidatePath("/contacts");
 });
 
+// "Schedule next call": a one-time call date for this contact (null clears
+// it). It replaces their usual rhythm until they're contacted on or after
+// that day; then the rhythm carries on.
+export const setContactNextCall = withActionErrors(async function setContactNextCall(contactId, date) {
+  const { supabase } = await requireAgent();
+  const value = date ? String(date).slice(0, 10) : null;
+  if (value && !/^\d{4}-\d{2}-\d{2}$/.test(value)) throw new Error("Pick a date for the call.");
+  if (value && value < todayCentral()) throw new Error("Pick today or a later date.");
+  const { error } = await supabase.from("contacts").update({ next_call_on: value }).eq("id", contactId);
+  if (error) throw new Error("Couldn't schedule that call.");
+  revalidatePath(`/contacts/${contactId}`);
+  revalidatePath("/contacts");
+});
+
 // The private address of the agent's call calendar. Made on first use;
 // "reset" replaces it, so an old copy of the link stops working.
 export const getCalendarLink = withActionErrors(async function getCalendarLink(reset = false) {

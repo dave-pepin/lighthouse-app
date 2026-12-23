@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { PhoneCall, Check, CalendarDays, CheckCircle2 } from "lucide-react";
 import { fullName, formatPhone, formatDate } from "@/lib/contacts";
-import { rhythmLabel, daysOverdue } from "@/lib/callRhythm";
+import { rhythmText, daysOverdue } from "@/lib/callRhythm";
 import { groupWeek, dayLabel } from "@/lib/callDigest";
 import { runAction } from "@/lib/runAction";
 import { markContactedToday } from "./actions";
@@ -113,8 +113,7 @@ export default function CallsDue({ schedule, today, hasRules, pausedUntil = null
                             {fullName(r) || "Unnamed"}
                           </Link>
                           <div style={mutedStyle}>
-                            {rhythmLabel(r.every_days)}
-                            {r.rhythm_from ? ` (${r.rhythm_from})` : ""}
+                            {rhythmText(r)}
                             {" · "}
                             {r.last_contacted_at ? `last contacted ${formatDate(r.last_contacted_at)}` : "no call logged yet"}
                             {overdue > 0 && <span style={{ color: "#B42318", fontWeight: 600 }}>{` · ${overdue} day${overdue === 1 ? "" : "s"} overdue`}</span>}
@@ -141,7 +140,7 @@ export default function CallsDue({ schedule, today, hasRules, pausedUntil = null
                     >
                       <Link
                         href={`/contacts/${r.contact_id}`}
-                        title={`${rhythmLabel(r.every_days)}${r.rhythm_from ? ` (${r.rhythm_from})` : ""}${r.phone ? ` · ${formatPhone(r.phone)}` : ""}`}
+                        title={`${rhythmText(r)}${r.phone ? ` · ${formatPhone(r.phone)}` : ""}`}
                         style={{ fontSize: 13, fontWeight: 600, color: "var(--lh-navy)", textDecoration: "none" }}
                       >
                         {fullName(r) || "Unnamed"}
